@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Fret</title>
+  <meta name="description" content="Tuner and chord trainer for guitar.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fret">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <span class="brand">Fret</span>
+    <button type="button" class="mic" id="mic-state" aria-label="Microphone status. Tap to turn off.">Mic off</button>
+  </header>
+
+  <main>
+    <section id="view-tuner" class="view tuner idle" aria-label="Tuner">
+      <div class="note" id="t-note">–<span class="oct" id="t-oct"></span></div>
+      <div class="hz" id="t-hz">&nbsp;</div>
+      <div class="meter" aria-hidden="true">
+        <div class="ticks"></div>
+        <div class="center"></div>
+        <div class="needle" id="t-needle"></div>
+      </div>
+      <div class="cents" id="t-cents" aria-live="polite"></div>
+      <div class="strings" id="t-strings"></div>
+      <p class="hint">Tap a string to lock onto it. Tap again for auto.</p>
+      <button type="button" class="btn block" id="t-start">Start tuner</button>
+      <p class="error" id="t-error" role="alert"></p>
+    </section>
+
+    <section id="view-chords" class="view" aria-label="Chords" hidden>
+      <div class="chord-name" id="c-name"></div>
+      <div class="chord-notes" id="c-notes"></div>
+      <div class="diagram" id="c-diagram"></div>
+      <p class="legend">1 index · 2 middle · 3 ring · 4 pinky · ○ open · × don’t play</p>
+      <p class="tip" id="c-tip" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn" id="c-strum">Check strum</button>
+        <button type="button" class="btn ghost" id="c-each">String by string</button>
+        <button type="button" class="btn ghost" id="c-stop" hidden>Stop</button>
+      </div>
+      <p class="status" id="c-status" aria-live="polite"></p>
+      <ol class="results" id="c-results"></ol>
+      <div id="c-groups"></div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" data-view="tuner">Tuner</button>
+    <button type="button" data-view="chords">Chords</button>
+  </nav>
+</body>
+</html>
