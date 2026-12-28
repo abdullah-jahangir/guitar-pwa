@@ -1,26 +1,50 @@
 // Microphone access. Audio is analysed in memory only. Nothing is recorded, stored or sent.
+const AC = window.AudioContext || window.webkitAudioContext;
 let ctx = null, stream = null, source = null, analyser = null, sink = null, buf = null;
 const listeners = new Set();
 
-export const isOn = () => !!stream;
+export const isOn = () => !!stream;                                     // mic captured
+export const isListening = () => !!stream && !!ctx && ctx.state === 'running'; // audio actually flowing
 export const sampleRate = () => (ctx ? ctx.sampleRate : 48000);
 export function onChange(fn) { listeners.add(fn); fn(isOn()); }
 const emit = () => listeners.forEach((fn) => fn(isOn()));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function makeContext(rate) {
+  let c;
+  try { c = rate ? new AC({ sampleRate: rate }) : new AC(); } catch { c = new AC(); }
+  c.onstatechange = emit; // e.g. iOS 'interrupted' by a call, or resumed
+  return c;
+}
+
+async function ensureRunning() {
+  if (ctx.state === 'running') return;
+  try { await Promise.race([ctx.resume(), sleep(1500)]); } catch { /* stays suspended; UI offers a retry tap */ }
+}
 
 export async function startMic() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('This browser can’t use the microphone. Open the app over HTTPS in Safari.');
   }
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const resumed = ctx.resume(); // call within the tap gesture (iOS requirement)
-  if (stream) { await resumed; return; }
+  // Unlock audio while we're still inside the tap (iOS requirement).
+  if (!ctx) ctx = makeContext();
+  ctx.resume().catch(() => {});
+  if (stream) { await ensureRunning(); emit(); return; }
 
-  const s = await navigator.mediaDevices.getUserMedia({
+  stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     video: false,
   });
-  stream = s;
-  await ctx.resume();
+
+  // WebKit: if the audio context's rate differs from the mic's, the mic source can be silent.
+  // Rebuild the context at the mic's rate (or let iOS pick it now that the mic is active).
+  const track = stream.getAudioTracks()[0];
+  const micRate = track && track.getSettings ? track.getSettings().sampleRate : undefined;
+  if (!micRate || ctx.sampleRate !== micRate) {
+    try { await ctx.close(); } catch { /* ignore */ }
+    ctx = makeContext(micRate);
+  }
+
   source = ctx.createMediaStreamSource(stream);
   analyser = ctx.createAnalyser();
   analyser.fftSize = 16384;
@@ -32,6 +56,7 @@ export async function startMic() {
   sink.connect(ctx.destination);
   buf = new Float32Array(analyser.fftSize);
   stream.getTracks().forEach((t) => t.addEventListener('ended', stopMic));
+  await ensureRunning();
   emit();
 }
 
@@ -40,7 +65,7 @@ export function stopMic() {
   stream.getTracks().forEach((t) => t.stop());
   source.disconnect(); analyser.disconnect(); sink.disconnect();
   stream = source = analyser = sink = null;
-  if (ctx) ctx.suspend();
+  if (ctx) ctx.suspend().catch(() => {});
   emit();
 }
 
@@ -49,6 +74,18 @@ export function samples(n = 16384) {
   if (!analyser) return null;
   analyser.getFloatTimeDomainData(buf);
   return n >= buf.length ? buf : buf.subarray(buf.length - n);
+}
+
+// For the on-screen diagnostics panel.
+export function info() {
+  const track = stream && stream.getAudioTracks()[0];
+  const s = track && track.getSettings ? track.getSettings() : {};
+  return {
+    context: ctx ? ctx.state : 'none',
+    contextRate: ctx ? ctx.sampleRate : null,
+    micRate: s.sampleRate || null,
+    track: track ? `${track.readyState}${track.muted ? ', muted' : ''}${track.enabled ? '' : ', disabled'}` : 'none',
+  };
 }
 
 export function micError(e) {

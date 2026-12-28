@@ -116,6 +116,7 @@ export function initChords(root) {
     const t = begin();
     try {
       await audio.startMic();
+      if (!audio.isListening()) { statusEl.textContent = 'iOS paused the audio. Tap Check strum again.'; return; }
       statusEl.textContent = 'Strum the chord once and let it ring…';
       const heard = await waitForOnset(t);
       if (t.cancelled) return;
@@ -152,6 +153,7 @@ export function initChords(root) {
     const results = [];
     try {
       await audio.startMic();
+      if (!audio.isListening()) { statusEl.textContent = 'iOS paused the audio. Tap String by string again.'; return; }
       const c = chord();
       for (let i = 0; i < 6 && !t.cancelled; i++) {
         if (c.frets[i] < 0) {

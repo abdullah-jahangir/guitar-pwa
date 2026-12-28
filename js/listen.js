@@ -11,7 +11,7 @@ export function rms(a) {
 }
 
 // Resolves true on a sudden rise in level (a pluck or strum), false on timeout or cancel.
-export async function waitForOnset(token, { timeout = 10000, minLevel = 0.004 } = {}) {
+export async function waitForOnset(token, { timeout = 10000, minLevel = 0.0015 } = {}) {
   const hist = [];
   const start = performance.now();
   while (!token.cancelled) {
@@ -36,7 +36,7 @@ export async function readPitch(token) {
     const buf = audio.samples(4096);
     if (!buf) break;
     const r = detectPitch(buf, sr);
-    if (r.freq && r.clarity > 0.8 && r.rms > 0.002) readings.push(freqToMidi(r.freq));
+    if (r.freq && r.clarity > 0.75 && r.rms > 0.0005) readings.push(freqToMidi(r.freq));
     await sleep(35);
   }
   return readings.length >= 4 ? median(readings) : null;

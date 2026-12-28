@@ -21,11 +21,12 @@
 </head>
 <body>
   <header class="top">
-    <span class="brand">Fret</span>
+    <button type="button" class="brand" id="brand" aria-label="Fret. Tap to show diagnostics.">Fret</button>
     <button type="button" class="mic" id="mic-state" aria-label="Microphone status. Tap to turn off.">Mic off</button>
   </header>
 
   <main>
+    <pre class="debug" id="debug" hidden></pre>
     <section id="view-tuner" class="view tuner idle" aria-label="Tuner">
       <div class="note" id="t-note">–<span class="oct" id="t-oct"></span></div>
       <div class="hz" id="t-hz">&nbsp;</div>
@@ -35,6 +36,7 @@
         <div class="needle" id="t-needle"></div>
       </div>
       <div class="cents" id="t-cents" aria-live="polite"></div>
+      <div class="level" aria-hidden="true"><div id="t-level"></div></div>
       <div class="strings" id="t-strings"></div>
       <p class="hint">Tap a string to lock onto it. Tap again for auto.</p>
       <button type="button" class="btn block" id="t-start">Start tuner</button>

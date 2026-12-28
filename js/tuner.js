@@ -6,7 +6,7 @@ export function initTuner(root) {
   const $ = (id) => root.querySelector(id);
   const noteEl = $('#t-note'), octEl = $('#t-oct'), hzEl = $('#t-hz');
   const needle = $('#t-needle'), centsEl = $('#t-cents'), startBtn = $('#t-start');
-  const stringsEl = $('#t-strings'), errEl = $('#t-error');
+  const stringsEl = $('#t-strings'), errEl = $('#t-error'), levelEl = $('#t-level');
 
   let active = false, raf = 0, last = 0, quiet = 0, target = null;
   const hist = [];
@@ -57,14 +57,17 @@ export function initTuner(root) {
   }
 
   function loop(t) {
-    if (!active || !audio.isOn()) return;
+    if (!active || !audio.isListening()) return;
     raf = requestAnimationFrame(loop);
     if (t - last < 33) return;
     last = t;
     const buf = audio.samples(4096);
     if (!buf) return;
     const r = detectPitch(buf, audio.sampleRate());
-    if (!r.freq || r.clarity < 0.85 || r.rms < 0.003) {
+    // Input level meter: −70 dB … −10 dB → 0 … 100 %
+    const db = 20 * Math.log10(r.rms + 1e-9);
+    levelEl.style.width = `${Math.max(0, Math.min(100, ((db + 70) / 60) * 100))}%`;
+    if (!r.freq || r.clarity < 0.8 || r.rms < 0.0008) {
       if (++quiet > 15) { hist.length = 0; idle(); }
       return;
     }
@@ -77,17 +80,24 @@ export function initTuner(root) {
 
   function run() {
     cancelAnimationFrame(raf);
-    if (active && audio.isOn()) raf = requestAnimationFrame(loop);
+    if (active && audio.isListening()) raf = requestAnimationFrame(loop);
   }
 
   startBtn.addEventListener('click', async () => {
     errEl.textContent = '';
-    try { await audio.startMic(); run(); } catch (e) { errEl.textContent = audio.micError(e); }
+    try {
+      await audio.startMic();
+      if (!audio.isListening()) errEl.textContent = 'iOS paused the audio. Tap the button again.';
+      run();
+    } catch (e) { errEl.textContent = audio.micError(e); }
   });
 
   audio.onChange((on) => {
-    startBtn.hidden = on;
-    if (!on) { cancelAnimationFrame(raf); idle(); } else { idle(); run(); }
+    const listening = audio.isListening();
+    startBtn.hidden = listening;
+    startBtn.textContent = on ? 'Tap to resume listening' : 'Start tuner';
+    if (listening) errEl.textContent = '';
+    if (!listening) { cancelAnimationFrame(raf); idle(); levelEl.style.width = '0%'; } else { idle(); run(); }
   });
 
   return {
