@@ -28,7 +28,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) audio
 window.addEventListener('pagehide', () => audio.stopMic());
 
 // Diagnostics: tap "Fret" to show live audio info (for troubleshooting).
-const VERSION = 'v2';
+const VERSION = 'v3';
 const debugEl = document.getElementById('debug');
 let debugTimer = 0;
 document.getElementById('brand').addEventListener('click', () => {

@@ -28,17 +28,46 @@
   <main>
     <pre class="debug" id="debug" hidden></pre>
     <section id="view-tuner" class="view tuner idle" aria-label="Tuner">
+      <div class="t-top">
+        <label class="select">
+          <span class="visually-hidden">Tuning</span>
+          <select id="t-tuning"></select>
+        </label>
+        <div class="stepper" aria-label="Reference pitch">
+          <button type="button" id="a4-dn" aria-label="Lower reference pitch">−</button>
+          <span id="a4-val">A4 = 440 Hz</span>
+          <button type="button" id="a4-up" aria-label="Raise reference pitch">+</button>
+        </div>
+      </div>
+
       <div class="note" id="t-note">–<span class="oct" id="t-oct"></span></div>
-      <div class="hz" id="t-hz">&nbsp;</div>
+      <div class="hz" id="t-sub">&nbsp;</div>
+
       <div class="meter" aria-hidden="true">
+        <div class="zone"></div>
         <div class="ticks"></div>
         <div class="center"></div>
         <div class="needle" id="t-needle"></div>
       </div>
+      <div class="scale" aria-hidden="true"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
+
       <div class="cents" id="t-cents" aria-live="polite"></div>
+      <div class="action" id="t-action">&nbsp;</div>
+
+      <canvas class="trace" id="t-trace" aria-hidden="true"></canvas>
       <div class="level" aria-hidden="true"><div id="t-level"></div></div>
+
       <div class="strings" id="t-strings"></div>
-      <p class="hint">Tap a string to lock onto it. Tap again for auto.</p>
+      <p class="hint" id="t-hint"></p>
+
+      <div class="t-row">
+        <div class="segmented" role="group" aria-label="Tuner mode">
+          <button type="button" data-mode="auto">Auto</button>
+          <button type="button" data-mode="chromatic">Chromatic</button>
+        </div>
+        <button type="button" class="btn ghost small" id="t-tone">Play E2</button>
+      </div>
+
       <button type="button" class="btn block" id="t-start">Start tuner</button>
       <p class="error" id="t-error" role="alert"></p>
     </section>
@@ -47,8 +76,11 @@
       <div class="chord-name" id="c-name"></div>
       <div class="chord-notes" id="c-notes"></div>
       <div class="diagram" id="c-diagram"></div>
+      <p class="pos" id="c-pos"></p>
+      <div id="c-voicings"></div>
       <p class="legend">1 index · 2 middle · 3 ring · 4 pinky · ○ open · × don’t play</p>
       <p class="tip" id="c-tip" hidden></p>
+      <p class="tip warn" id="c-warn" hidden></p>
       <div class="actions">
         <button type="button" class="btn" id="c-strum">Check strum</button>
         <button type="button" class="btn ghost" id="c-each">String by string</button>
@@ -56,7 +88,7 @@
       </div>
       <p class="status" id="c-status" aria-live="polite"></p>
       <ol class="results" id="c-results"></ol>
-      <div id="c-groups"></div>
+      <div id="c-picker"></div>
     </section>
   </main>
 

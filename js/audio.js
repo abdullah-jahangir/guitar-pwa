@@ -95,3 +95,27 @@ export function micError(e) {
   if (e && e.name === 'NotFoundError') return 'No microphone found.';
   return (e && e.message) || 'Couldn’t start the microphone.';
 }
+
+// Reference tone for tuning by ear. Rich in harmonics so low notes are audible on a phone speaker.
+let wave = null;
+export function playTone(freq, seconds = 2.5) {
+  if (!ctx) ctx = makeContext();
+  ctx.resume().catch(() => {});
+  if (!wave || wave.ctx !== ctx) {
+    const n = 8, real = new Float32Array(n + 1), imag = new Float32Array(n + 1);
+    for (let h = 1; h <= n; h++) imag[h] = 1 / h;
+    wave = { ctx, w: ctx.createPeriodicWave(real, imag) };
+  }
+  const t = ctx.currentTime + 0.02;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.2, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  const o = ctx.createOscillator();
+  o.setPeriodicWave(wave.w);
+  o.frequency.value = freq;
+  o.connect(g);
+  g.connect(ctx.destination);
+  o.start(t);
+  o.stop(t + seconds + 0.05);
+}

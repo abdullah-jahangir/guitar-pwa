@@ -29,14 +29,14 @@ export async function waitForOnset(token, { timeout = 10000, minLevel = 0.0015 }
 }
 
 // Collect a stable monophonic pitch over ~half a second. Returns fractional MIDI or null.
-export async function readPitch(token) {
+export async function readPitch(token, a4 = 440) {
   const sr = audio.sampleRate();
   const readings = [];
   for (let k = 0; k < 12 && !token.cancelled; k++) {
     const buf = audio.samples(4096);
     if (!buf) break;
     const r = detectPitch(buf, sr);
-    if (r.freq && r.clarity > 0.75 && r.rms > 0.0005) readings.push(freqToMidi(r.freq));
+    if (r.freq && r.clarity > 0.75 && r.rms > 0.0005) readings.push(freqToMidi(r.freq, a4));
     await sleep(35);
   }
   return readings.length >= 4 ? median(readings) : null;

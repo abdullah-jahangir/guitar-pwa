@@ -1,70 +1,115 @@
 import * as audio from './audio.js';
-import { CHORDS, GROUPS } from './chords-data.js';
+import * as settings from './settings.js';
+import { ROOTS, QUALITIES, COMMON, BY_ID, voicingsFor, findByName } from './chords-data.js';
 import { renderDiagram } from './diagram.js';
 import { analyzeStrum, diagnoseString } from './analyzer.js';
 import { powerSpectrum } from './fft.js';
 import { waitForOnset, readPitch, sleep } from './listen.js';
-import { STRINGS, noteName } from './notes.js';
+import { STRINGS, TUNINGS, noteName, noteNameFlat } from './notes.js';
 
-const STORE_KEY = 'fret.chord';
+const STORE_KEY = 'fret.chord.v2';
 const load = () => { try { return localStorage.getItem(STORE_KEY); } catch { return null; } };
 const save = (v) => { try { localStorage.setItem(STORE_KEY, v); } catch { /* private mode */ } };
+
+function chipRow(parent, items) {
+  const wrap = document.createElement('div');
+  wrap.className = 'chips';
+  const out = items.map(({ text, onClick, small }) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = small ? 'chip small' : 'chip';
+    b.textContent = text;
+    b.addEventListener('click', onClick);
+    wrap.appendChild(b);
+    return b;
+  });
+  parent.appendChild(wrap);
+  return out;
+}
+
+function heading(parent, text) {
+  const h = document.createElement('h2');
+  h.textContent = text;
+  parent.appendChild(h);
+}
 
 export function initChords(root) {
   const $ = (id) => root.querySelector(id);
   const nameEl = $('#c-name'), notesEl = $('#c-notes'), diagramEl = $('#c-diagram'), tipEl = $('#c-tip');
+  const voicingsEl = $('#c-voicings'), posEl = $('#c-pos'), warnEl = $('#c-warn');
   const strumBtn = $('#c-strum'), eachBtn = $('#c-each'), stopBtn = $('#c-stop');
-  const statusEl = $('#c-status'), resultsEl = $('#c-results'), groupsEl = $('#c-groups');
+  const statusEl = $('#c-status'), resultsEl = $('#c-results'), pickerEl = $('#c-picker');
 
-  let current = CHORDS[load()] ? load() : 'Em';
+  let current = BY_ID[load()] || findByName('Em');
   let marks = {};
   let token = null;
-  const chips = {};
 
-  // Chord picker
-  for (const [title, ids] of GROUPS) {
-    const h = document.createElement('h2');
-    h.textContent = title;
-    const wrap = document.createElement('div');
-    wrap.className = 'chips';
-    for (const id of ids) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip';
-      b.textContent = CHORDS[id].name;
-      b.addEventListener('click', () => { select(id); window.scrollTo({ top: 0, behavior: 'smooth' }); });
-      chips[id] = b;
-      wrap.appendChild(b);
-    }
-    groupsEl.append(h, wrap);
-  }
+  // ── Picker ──────────────────────────────────────────────────
+  heading(pickerEl, 'Common');
+  const commonChips = chipRow(pickerEl, COMMON.map((n) => ({ text: n, onClick: () => pick(findByName(n)) })));
+  heading(pickerEl, 'Root');
+  const rootChips = chipRow(pickerEl, ROOTS.map((r, pc) => ({
+    text: r,
+    onClick: () => pick(voicingsFor(pc, current.quality)[0] || voicingsFor(pc, 'maj')[0]),
+  })));
+  heading(pickerEl, 'Type');
+  const typeChips = chipRow(pickerEl, QUALITIES.map((q) => ({
+    text: q.label,
+    onClick: () => { const v = voicingsFor(current.root, q.id)[0]; if (v) pick(v); },
+  })));
 
-  function chord() { return CHORDS[current]; }
-
-  function draw() {
-    diagramEl.replaceChildren(renderDiagram(chord(), marks));
-  }
-
-  function render() {
-    const c = chord();
-    nameEl.textContent = c.name;
-    const names = [];
-    c.frets.forEach((f, i) => { if (f >= 0) { const n = noteName(STRINGS[i].midi + f); if (!names.includes(n)) names.push(n); } });
-    notesEl.textContent = names.join(' · ');
-    tipEl.textContent = c.tip || '';
-    tipEl.hidden = !c.tip;
-    for (const id in chips) chips[id].setAttribute('aria-pressed', String(id === current));
-    draw();
-  }
-
-  function select(id) {
+  function pick(v, scroll = true) {
+    if (!v) return;
     cancel();
-    current = id;
-    save(id);
+    current = v;
+    save(v.id);
     marks = {};
     resultsEl.replaceChildren();
     statusEl.textContent = '';
     render();
+    if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ── Render ──────────────────────────────────────────────────
+  const draw = () => diagramEl.replaceChildren(renderDiagram(current, marks));
+
+  function render() {
+    const c = current;
+    nameEl.textContent = c.name;
+    const names = [];
+    // Flat keys are spelled with flats: B♭m7 = B♭ · F · A♭ · D♭, not A♯ · F · G♯ · C♯.
+    const minorish = ['m', 'm7', 'm6', 'dim'].includes(c.quality);
+    const useFlats = [3, 5, 8, 10].includes(c.root) || (minorish && [0, 2, 7].includes(c.root));
+    const spell = useFlats ? noteNameFlat : noteName;
+    c.frets.forEach((f, i) => { if (f >= 0) { const n = spell(STRINGS[i].midi + f); if (!names.includes(n)) names.push(n); } });
+    notesEl.textContent = names.join(' · ');
+    tipEl.textContent = c.tip || '';
+    tipEl.hidden = !c.tip;
+
+    // Shapes for this chord
+    const all = voicingsFor(c.root, c.quality);
+    voicingsEl.replaceChildren();
+    if (all.length > 1) {
+      const chips = chipRow(voicingsEl, all.map((v) => ({ text: c.quality === 'slash' ? v.name : v.label, small: true, onClick: () => pick(v, false) })));
+      chips.forEach((b, i) => b.setAttribute('aria-pressed', String(all[i] === c)));
+    }
+    posEl.textContent = all.length > 1 ? `Shape ${all.indexOf(c) + 1} of ${all.length} · ${c.quality === 'slash' ? c.name : c.label}` : c.label;
+
+    commonChips.forEach((b, i) => b.setAttribute('aria-pressed', String(COMMON[i] === c.name)));
+    rootChips.forEach((b, pc) => b.setAttribute('aria-pressed', String(pc === c.root)));
+    typeChips.forEach((b, i) => {
+      const q = QUALITIES[i];
+      b.setAttribute('aria-pressed', String(q.id === c.quality));
+      b.disabled = voicingsFor(c.root, q.id).length === 0;
+    });
+
+    const t = settings.get('tuning');
+    warnEl.hidden = t === 'standard';
+    if (t !== 'standard') {
+      const name = (TUNINGS.find((x) => x.id === t) || {}).name || t;
+      warnEl.textContent = `Shapes and checks assume standard tuning. Your tuner is set to ${name}.`;
+    }
+    draw();
   }
 
   function addResult(i, status, message) {
@@ -76,7 +121,7 @@ export function initChords(root) {
     const body = document.createElement('div');
     const title = document.createElement('div');
     title.className = 'r-title';
-    title.textContent = STRINGS[i].label.replace(/^./, (c) => c.toUpperCase());
+    title.textContent = STRINGS[i].label.replace(/^./, (ch) => ch.toUpperCase());
     const msg = document.createElement('div');
     msg.className = 'r-msg';
     msg.textContent = message;
@@ -85,6 +130,7 @@ export function initChords(root) {
     resultsEl.appendChild(li);
   }
 
+  // ── Checks ──────────────────────────────────────────────────
   function begin() {
     cancel();
     token = { cancelled: false };
@@ -104,7 +150,7 @@ export function initChords(root) {
   }
 
   function cancel() {
-    if (token) { token.cancelled = true; const t = token; end(t); }
+    if (token) { token.cancelled = true; end(token); }
   }
 
   function summary(results) {
@@ -130,17 +176,15 @@ export function initChords(root) {
       const spec2 = powerSpectrum(audio.samples(16384));
       for (let k = 0; k < spec.length; k++) spec[k] += spec2[k];
 
-      const res = analyzeStrum(spec, audio.sampleRate() / 16384, chord());
+      const res = analyzeStrum(spec, audio.sampleRate() / 16384, current, settings.get('a4'));
       if (!res.heard) { statusEl.textContent = 'Too quiet to analyse. Strum harder or move closer.'; return; }
       res.strings.forEach((r, i) => {
-        if (r.status !== 'skip' || chord().frets[i] < 0) addResult(i, r.status, r.message);
+        addResult(i, r.status, r.message);
         if (r.status === 'ok' || r.status === 'bad') marks[i] = r.status;
       });
       draw();
       summary(res.strings);
-      if (res.strings.every((r) => r.status !== 'bad')) {
-        statusEl.textContent += ' For exact feedback, try String by string.';
-      }
+      if (res.strings.every((r) => r.status !== 'bad')) statusEl.textContent += ' For exact feedback, try String by string.';
     } catch (e) {
       statusEl.textContent = audio.micError(e);
     } finally {
@@ -154,12 +198,9 @@ export function initChords(root) {
     try {
       await audio.startMic();
       if (!audio.isListening()) { statusEl.textContent = 'iOS paused the audio. Tap String by string again.'; return; }
-      const c = chord();
+      const c = current;
       for (let i = 0; i < 6 && !t.cancelled; i++) {
-        if (c.frets[i] < 0) {
-          addResult(i, 'skip', 'Don’t play this one.');
-          continue;
-        }
+        if (c.frets[i] < 0) { addResult(i, 'skip', 'Don’t play this one.'); continue; }
         marks[i] = 'current';
         draw();
         statusEl.textContent = `Pluck the ${STRINGS[i].label}`;
@@ -170,7 +211,7 @@ export function initChords(root) {
           r = { status: 'bad', message: 'Didn’t hear it. If you plucked it, it’s fully muted: a finger is probably lying across it.' };
         } else {
           await sleep(100);
-          const midi = await readPitch(t);
+          const midi = await readPitch(t, settings.get('a4'));
           if (t.cancelled) break;
           r = midi == null
             ? { status: 'bad', message: 'Sounds dead or buzzy. Press closer to the fret, on your fingertip, and make sure nothing else touches the string.' }
@@ -193,7 +234,10 @@ export function initChords(root) {
   strumBtn.addEventListener('click', runStrum);
   eachBtn.addEventListener('click', runEach);
   stopBtn.addEventListener('click', () => { cancel(); statusEl.textContent = ''; marks = {}; draw(); });
-  audio.onChange((on) => { if (!on) cancel(); });
+  // Cancel only when the mic actually goes from on to off (not on start-up state changes).
+  let wasOn = audio.isOn();
+  audio.onChange((on) => { if (wasOn && !on) cancel(); wasOn = on; });
+  settings.onChange((k) => { if (k === 'tuning') render(); });
 
   render();
   return { deactivate: cancel };

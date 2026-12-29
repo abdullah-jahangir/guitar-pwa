@@ -1,8 +1,8 @@
 // Offline cache for the app shell. Only same-origin GET requests are handled.
-const CACHE = 'fret-v2';
+const CACHE = 'fret-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/app.js', './js/audio.js', './js/listen.js', './js/pitch.js', './js/fft.js', './js/notes.js',
+  './js/app.js', './js/settings.js', './js/audio.js', './js/listen.js', './js/pitch.js', './js/fft.js', './js/notes.js',
   './js/analyzer.js', './js/chords-data.js', './js/chords.js', './js/diagram.js', './js/tuner.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
 ];
